@@ -1,0 +1,60 @@
+{{- if .Values.monitoring.operatorEnabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ .Release.Name }}-web
+  labels:
+    app: web
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app: web
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ .Release.Name }}-api
+  labels:
+    app: api
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app: api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ .Release.Name }}-alerts
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: node-3tier.rules
+      rules:
+        - alert: HighApi5xxErrorRate
+          expr: rate(api_http_errors_total[5m]) > 0.05
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "High 5xx error rate on API tier"
+            description: "API tier 5xx rate exceeded 0.05 req/s for 2 minutes."
+        - alert: HighWeb5xxErrorRate
+          expr: rate(web_http_errors_total[5m]) > 0.05
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High 5xx error rate on Web tier"
+            description: "Web tier 5xx rate exceeded 0.05 req/s for 2 minutes."
+{{- end }}

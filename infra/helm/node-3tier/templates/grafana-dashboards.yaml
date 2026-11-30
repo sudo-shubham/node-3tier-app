@@ -1,0 +1,45 @@
+{{- if .Values.monitoring.operatorEnabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-grafana-dashboards
+  labels:
+    grafana_dashboard: "1"
+data:
+  node-3tier-overview.json: |
+    {
+      "uid": "node3tier-eks-overview",
+      "title": "Node 3-Tier (Web, API, DB)",
+      "tags": ["node-3tier", "eks"],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "15s",
+      "panels": [
+        {
+          "id": 1,
+          "type": "timeseries",
+          "title": "Web Tier Request Rate (req/s)",
+          "gridPos": { "h": 8, "w": 8, "x": 0, "y": 0 },
+          "targets": [{ "expr": "sum(rate(web_http_requests_total[1m]))", "legendFormat": "web req/s", "refId": "A" }]
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "API Tier Request Rate (req/s)",
+          "gridPos": { "h": 8, "w": 8, "x": 8, "y": 0 },
+          "targets": [{ "expr": "sum(rate(api_http_requests_total[1m]))", "legendFormat": "api req/s", "refId": "A" }]
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "5xx Error Rate (Web & API)",
+          "gridPos": { "h": 8, "w": 8, "x": 16, "y": 0 },
+          "targets": [
+            { "expr": "sum(rate(web_http_errors_total[5m]))", "legendFormat": "web 5xx", "refId": "A" },
+            { "expr": "sum(rate(api_http_errors_total[5m]))", "legendFormat": "api 5xx", "refId": "B" }
+          ]
+        }
+      ]
+    }
+{{- end }}
