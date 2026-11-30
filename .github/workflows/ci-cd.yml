@@ -1,0 +1,115 @@
+name: CI/CD Pipeline (GitOps with ArgoCD)
+
+on:
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - "infra/helm/node-3tier/values.yaml"
+  pull_request:
+    branches: [main, master]
+
+env:
+  AWS_REGION: ap-southeast-2
+
+jobs:
+  test-and-validate:
+    name: Test App & Validate IaC
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install and test API tier
+        working-directory: api
+        run: |
+          npm install
+          npm test
+
+      - name: Install and test Web tier
+        working-directory: web
+        run: |
+          npm install
+          npm test
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.0"
+
+      - name: Terraform fmt & validate (prod)
+        run: |
+          terraform fmt -check -recursive infra/terraform
+          terraform -chdir=infra/terraform/environments/prod init -backend=false
+          terraform -chdir=infra/terraform/environments/prod validate
+
+      - uses: azure/setup-helm@v4
+      - name: Helm lint
+        run: helm lint infra/helm/node-3tier
+
+  build-and-gitops-sync:
+    name: Build ECR Images & Update ArgoCD Manifest
+    needs: test-and-validate
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push Web & API images
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build -t "$ECR_REGISTRY/node-3tier-web:$IMAGE_TAG" ./web
+          docker push "$ECR_REGISTRY/node-3tier-web:$IMAGE_TAG"
+          docker build -t "$ECR_REGISTRY/node-3tier-api:$IMAGE_TAG" ./api
+          docker push "$ECR_REGISTRY/node-3tier-api:$IMAGE_TAG"
+
+      - name: Update Helm values for ArgoCD GitOps sync
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          sed -i "s|repository: .*node-3tier-web|repository: $ECR_REGISTRY/node-3tier-web|g" infra/helm/node-3tier/values.yaml
+          sed -i "s|repository: .*node-3tier-api|repository: $ECR_REGISTRY/node-3tier-api|g" infra/helm/node-3tier/values.yaml
+          sed -i "s|tag: .*|tag: $IMAGE_TAG|g" infra/helm/node-3tier/values.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add infra/helm/node-3tier/values.yaml
+          git diff --cached --quiet || git commit -m "chore(gitops): bump image tag to $IMAGE_TAG"
+          git push
+
+  mirror-to-toptal:
+    name: Mirror to Toptal Git
+    needs: build-and-gitops-sync
+    if: github.event_name == 'push' && secrets.TOPTAL_SSH_KEY != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push to Toptal repository
+        env:
+          TOPTAL_SSH_KEY: ${{ secrets.TOPTAL_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$TOPTAL_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan git.toptal.com >> ~/.ssh/known_hosts
+          git remote add toptal git@git.toptal.com:screening-ops/Shubham-patel.git || true
+          git push toptal HEAD:main --force
