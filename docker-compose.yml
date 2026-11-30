@@ -1,0 +1,68 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: node3tier-db
+    environment:
+      POSTGRES_DB: appdb
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: apppassword
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U appuser -d appdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - private-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: node3tier-redis
+    networks:
+      - private-net
+
+  api:
+    build:
+      context: ./api
+    container_name: node3tier-api
+    environment:
+      PORT: "3001"
+      DB: appdb
+      DBUSER: appuser
+      DBPASS: apppassword
+      DBHOST: postgres
+      DBPORT: "5432"
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - public-net
+      - private-net
+
+  web:
+    build:
+      context: ./web
+    container_name: node3tier-web
+    environment:
+      PORT: "3000"
+      API_HOST: http://api:3001
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+      - redis
+    networks:
+      - public-net
+      - private-net
+
+networks:
+  public-net:
+    driver: bridge
+  private-net:
+    driver: bridge
+
+volumes:
+  pgdata:
