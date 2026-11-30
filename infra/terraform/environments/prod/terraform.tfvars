@@ -1,0 +1,10 @@
+project_name               = "node-3tier"
+environment                = "prod"
+aws_region                 = "ap-southeast-2"
+availability_zones         = ["ap-southeast-2a", "ap-southeast-2b"]
+eks_node_instance_type     = "t3.small"
+db_multi_az                = false
+enable_argocd              = true
+enable_monitoring_operator = true
+enable_eks_addons          = true
+git_target_revision        = "main"
