@@ -67,7 +67,7 @@ resource "aws_eks_node_group" "main" {
   instance_types  = [var.eks_node_instance_type]
 
   scaling_config {
-    desired_size = 2
+    desired_size = 3
     max_size     = 6
     min_size     = 2
   }

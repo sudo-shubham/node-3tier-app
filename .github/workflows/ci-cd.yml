@@ -92,24 +92,3 @@ jobs:
           git add infra/helm/node-3tier/values.yaml
           git diff --cached --quiet || git commit -m "chore(gitops): bump image tag to $IMAGE_TAG"
           git push
-
-  mirror-to-toptal:
-    name: Mirror to Toptal Git
-    needs: build-and-gitops-sync
-    if: github.event_name == 'push' && secrets.TOPTAL_SSH_KEY != ''
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Push to Toptal repository
-        env:
-          TOPTAL_SSH_KEY: ${{ secrets.TOPTAL_SSH_KEY }}
-        run: |
-          mkdir -p ~/.ssh
-          echo "$TOPTAL_SSH_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan git.toptal.com >> ~/.ssh/known_hosts
-          git remote add toptal git@git.toptal.com:screening-ops/Shubham-patel.git || true
-          git push toptal HEAD:main --force
