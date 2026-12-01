@@ -64,16 +64,3 @@ flowchart LR
 | **Off-host centralized logs** | Web & API emit structured JSON logs to stdout; `aws-for-fluent-bit` (IRSA-enabled) ships logs off-host to CloudWatch Log Groups (`/eks/node-3tier-prod/web`). |
 | **Historical metrics & alerting** | Web & API expose `/metrics` (Prometheus format) scraped by `kube-prometheus-stack` (Prometheus, Grafana, Alertmanager) via `ServiceMonitor` & `PrometheusRule`, alongside CloudWatch Dashboards & RDS CPU Alarms. |
 | **CDN** | Amazon CloudFront (`PriceClass_100`) routes global HTTPS traffic to the Web/API ALB origin. |
-
-## 4. Possible Enhancements (Cost-Optimized vs. Full Enterprise)
-
-The current `prod` deployment is tuned for low cost / AWS Free Tier (`t3.small` nodes, single-AZ `db.t3.micro`, single NAT Gateway, CloudFront `PriceClass_100`). For a higher-budget enterprise environment, the following enhancements can be enabled:
-
-| Enhancement | Current (Cost-Optimized) | Enterprise / Costly Option | Impact |
-| --- | --- | --- | --- |
-| **NAT Gateways** | 1 NAT Gateway (`~$32/mo`) | 1 NAT Gateway **per AZ** (`~$65+/mo`) | Eliminates cross-AZ NAT single point of failure |
-| **RDS High Availability & Backups** | Single-AZ `db.t3.micro` (`db_multi_az = false`, 1-day Free Tier retention) | **Multi-AZ RDS** (`db_multi_az = true`), `db.t3.medium`+, 7–35 day retention | Automatic ~60s standby failover, higher IOPS, longer PITR |
-| **EKS Compute & Autoscaling** | `3 × t3.small` Managed Node Group | `t3.medium` / `m6i.large` nodes + **Karpenter** node autoscaler | Higher pod density & faster workload bin-packing |
-| **CDN & Edge Security** | CloudFront `PriceClass_100` (default cert) | `PriceClass_All` + **AWS WAF** + **Route 53 + ACM custom TLS** | Global edge PoPs, DDoS/OWASP protection, custom domain |
-| **Observability Retention** | 7-day CloudWatch & Prometheus retention | 30–90 day retention + **Amazon Managed Prometheus / Grafana** | Long-term historical capacity planning |
-| **Terraform Pipeline** | CI checks `fmt` & `validate`; manual CLI `apply` | **Atlantis** (PR `plan`/`apply` + state locks) or **GitHub Actions OIDC + Environment approval** | Automated, auditable IaC reviews & drift prevention |
