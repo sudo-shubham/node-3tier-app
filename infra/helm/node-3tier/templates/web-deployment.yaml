@@ -46,6 +46,7 @@ spec:
           imagePullPolicy: {{ .Values.web.image.pullPolicy }}
           securityContext:
             runAsNonRoot: true
+            runAsUser: 100
             allowPrivilegeEscalation: false
           ports:
             - containerPort: {{ .Values.web.port }}
