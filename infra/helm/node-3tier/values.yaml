@@ -42,11 +42,6 @@ database:
   user: "appuser"
   password: "REPLACE_WITH_DB_PASSWORD"
 
-backup:
-  schedule: "0 2 * * *"
-  s3Bucket: "node-3tier-prod-backups"
-  s3Endpoint: ""
-
 ingress:
   enabled: true
   className: alb
