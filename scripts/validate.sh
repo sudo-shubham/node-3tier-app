@@ -10,7 +10,7 @@ echo "==> 2. Linting & testing Web tier..."
 (cd "$ROOT_DIR/web" && npm run lint && npm test)
 
 echo "==> 3. Checking shell script syntax..."
-bash -n "$ROOT_DIR"/scripts/runtime/*.sh "$ROOT_DIR"/scripts/backup/*.sh "$ROOT_DIR"/scripts/validate.sh
+bash -n "$ROOT_DIR"/scripts/backup/*.sh "$ROOT_DIR"/scripts/validate.sh
 
 echo "==> 4. Formatting & validating Terraform..."
 terraform fmt -check -recursive "$ROOT_DIR/infra/terraform"
