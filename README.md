@@ -1,59 +1,90 @@
 # Scalable 3-Tier Node.js Application & Continuous Delivery Architecture
 
-This repository implements a production-grade, scalable, and secure 3-tier Node.js application (`web` ↔ `api` ↔ `postgres`) with Terraform IaC (supporting **AWS** and **Floci** local AWS emulation), **EKS**, **ArgoCD** GitOps, **Prometheus Operator** (`kube-prometheus-stack` for Prometheus, Grafana & Alertmanager), daily **S3** backups, centralized logging, and **CloudFront** CDN.
+Production-grade, scalable, and secure 3-tier Node.js application (`web` ↔ `api` ↔ `postgres`) deployed on AWS (`ap-southeast-2`) using **Terraform**, **EKS**, **ArgoCD** (App-of-Apps with `ApplicationSet`s), **Helm**, **Prometheus Operator** (`kube-prometheus-stack`), **CloudWatch Logs**, **RDS Automated Backups**, and **CloudFront CDN**.
+
+---
+
+## Architecture Overview
+
+- **GitOps-First EKS**: Terraform provisions the AWS infrastructure (VPC, EKS, RDS, ECR, CloudFront, IRSA roles) and installs **only ArgoCD** plus a `root-apps` bootstrap `Application` pointing to `infra/argocd/`.
+- **Two ArgoCD `ApplicationSet`s**:
+  1. **`cluster-addons`** ([cluster-addons.yaml](infra/argocd/cluster-addons.yaml)): Manages `aws-load-balancer-controller`, `metrics-server`, `aws-for-fluent-bit`, and `kube-prometheus-stack` (Prometheus, Grafana, Alertmanager).
+  2. **`cluster-application`** ([cluster-application.yaml](infra/argocd/cluster-application.yaml)): Manages the `node-3tier-prod` Helm release ([infra/helm/node-3tier](infra/helm/node-3tier)).
+- **Database & Backups**: Private RDS PostgreSQL 16 in isolated DB subnets (no public IP), accessible only from EKS security groups over TLS (`DB_SSL=true`), with AWS-managed automated daily snapshots and Point-in-Time Recovery (PITR).
+- **Ingress & CDN**: AWS Load Balancer Controller exposes `argocd-server` and `node-3tier-prod-ingress` (`/` → `web:3000`, `/api` → `api:3001`) via internet-facing ALBs, fronted by CloudFront (`PriceClass_100`) for edge TLS termination and caching.
+- **Observability**: `/healthz`, `/readyz`, `/metrics`, and structured JSON logs on both `web` and `api`; Fluent Bit ships container logs to CloudWatch Logs; Prometheus `ServiceMonitor` & `PrometheusRule` alert on 5xx errors and pod restarts.
+
+---
 
 ## Repository Structure
 
 ```text
 .
-├── api/                              # Express API tier (+ /healthz, /readyz, /metrics, tests, Dockerfile)
-├── web/                              # Express/Jade Web tier (+ /healthz, /readyz, /metrics, tests, Dockerfile)
+├── api/                              # Express API tier (/healthz, /readyz, /metrics, DB_SSL, tests, Dockerfile)
+├── web/                              # Express/Jade Web tier (/healthz, /readyz, /metrics, tests, Dockerfile)
 ├── infra/
 │   ├── terraform/
-│   │   ├── modules/node-3tier/       # Reusable AWS + Floci + ArgoCD + Prometheus Operator module
-│   │   └── environments/
-│   │       ├── test/                 # Test environment (Floci local AWS emulator)
-│   │       └── prod/                 # Prod environment (EKS + RDS + CloudFront + Operators + ArgoCD)
-│   ├── helm/node-3tier/              # App Helm chart (Deployments, HPA, PDB, Ingress, CronJob, ServiceMonitor)
-│   └── argocd/                       # Standalone ArgoCD Application manifest
+│   │   ├── modules/node-3tier/       # Reusable AWS module (VPC, EKS, RDS, ECR, CloudFront, IRSA, ArgoCD)
+│   │   └── environments/prod/        # Prod environment configuration (ap-southeast-2)
+│   ├── helm/node-3tier/              # App Helm chart (Deployments, HPA, PDB, Ingress, ServiceMonitor, PrometheusRule)
+│   └── argocd/                       # GitOps ApplicationSets (cluster-addons.yaml, cluster-application.yaml)
 ├── scripts/
-│   ├── runtime/                      # start.sh, stop.sh, scale.sh
-│   └── backup/                       # backup-db.sh, restore-db.sh (AWS S3 & Floci compatible)
-├── .github/workflows/                # GitHub Actions CI/CD pipeline (GitOps with ArgoCD)
+│   ├── backup/                       # Manual pg_dump / pg_restore helper scripts
+│   └── validate.sh                   # Full local lint, test, Terraform & Helm validation suite
+├── .github/workflows/ci-cd.yml       # GitHub Actions CI/CD (test, lint, IaC validate, ECR push, GitOps bump)
 ├── docs/architecture.md              # Architecture & CI/CD Mermaid diagrams + design summary
-└── docker-compose.yml                # Local full-stack environment (Floci, Postgres, Redis, API, Web, Monitoring)
+└── docker-compose.yml                # Local stack (Postgres, Redis, API, Web)
 ```
 
-## Quick Start (Local with Floci & Docker Compose)
+---
 
-1. **Run unit tests**:
+## Quick Start (Local Development & Validation)
+
+1. **Run all lint, unit tests, Terraform & Helm checks**:
    ```sh
-   (cd api && npm install && npm test)
-   (cd web && npm install && npm test)
+   ./scripts/validate.sh
    ```
-2. **Start local stack (Floci + Postgres + Redis + Web + API)**:
+   Or individually:
    ```sh
-   colima start
-   ./scripts/runtime/start.sh local
-   ```
-3. **Validate & Plan Terraform (`test` env against Floci)**:
-   ```sh
-   terraform -chdir=infra/terraform/environments/test init
-   terraform -chdir=infra/terraform/environments/test validate
-   terraform -chdir=infra/terraform/environments/test plan
+   (cd api && npm install && npm run lint && npm test)
+   (cd web && npm install && npm run lint && npm test)
    ```
 
-## Production Deployment (Single `terraform apply`)
+2. **Start the local 3-tier stack**:
+   ```sh
+   docker compose up -d --build
+   ```
+   - Web: `http://localhost:3000` (`/healthz`, `/readyz`, `/metrics`)
+   - API: `http://localhost:3001` (`/healthz`, `/readyz`, `/metrics`, `/api/status`)
 
-Running `terraform apply` in `infra/terraform/environments/prod` provisions **everything**:
-- VPC (public, private app, private DB subnets), EKS cluster & node group, RDS PostgreSQL (Multi-AZ), ECR, S3 backups, CloudFront CDN, CloudWatch Logs & Dashboards
-- **Prometheus Operator** (`kube-prometheus-stack`: Prometheus, Grafana, Alertmanager)
-- **ArgoCD** + `Application` syncing `infra/helm/node-3tier` (Deployments, HPA, PDB, Ingress, Daily Backup CronJob, `ServiceMonitor`, `PrometheusRule`)
+---
 
-```sh
-terraform -chdir=infra/terraform/environments/prod init
-terraform -chdir=infra/terraform/environments/prod apply
-```
+## Production Deployment (AWS + GitOps)
+
+1. **Provision infrastructure & ArgoCD**:
+   ```sh
+   terraform -chdir=infra/terraform/environments/prod init
+   terraform -chdir=infra/terraform/environments/prod apply
+   ```
+2. **Configure ArgoCD repository credentials** (for private Git repo sync):
+   Add a repository `Secret` in the `argocd` namespace labeled `argocd.argoproj.io/secret-type: repository`.
+3. **Sync & Verify**:
+   ArgoCD's `root-apps` automatically syncs `cluster-addons` and `cluster-application`:
+   ```sh
+   kubectl get applicationsets,applications -n argocd
+   kubectl get ingress -A
+   kubectl get pods -n prod
+   ```
+
+---
+
+## CI/CD Pipeline (GitHub Actions)
+
+Defined in [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml):
+- **`test-and-validate`** (all pushes & PRs): Runs `npm run lint` + `npm test` for `api` and `web`, `bash -n` on shell scripts, `terraform fmt -check`, `terraform validate`, `helm lint`, and `helm template`.
+- **`build-and-gitops-sync`** (pushes to `main`): When `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` repository secrets are configured, builds & pushes `node-3tier-web` and `node-3tier-api` images to ECR and bumps the image tag in [infra/helm/node-3tier/values.yaml](infra/helm/node-3tier/values.yaml) for ArgoCD to deploy.
+
+---
 
 ## Architecture & Design
 
