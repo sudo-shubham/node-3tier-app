@@ -76,6 +76,8 @@ spec:
       name: "{{ .name }}"
       labels:
         app.kubernetes.io/part-of: cluster-addons
+      annotations:
+        argocd.argoproj.io/compare-options: ServerSideDiff=false
       finalizers:
         - resources-finalizer.argocd.argoproj.io
     spec:
@@ -96,4 +98,3 @@ spec:
         syncOptions:
           - CreateNamespace=true
           - ServerSideApply=true
-          - ServerSideDiff=false
