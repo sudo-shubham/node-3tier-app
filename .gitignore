@@ -64,3 +64,6 @@ typings/
 **/.terraform/*
 *.tfstate
 *.tfstate.*
+
+# Local-only interview prep notes
+docs/interview-guide.md
