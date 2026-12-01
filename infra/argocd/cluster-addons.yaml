@@ -55,6 +55,11 @@ spec:
             chart: kube-prometheus-stack
             targetRevision: 65.1.1
             values: |
+              prometheusOperator:
+                admissionWebhooks:
+                  enabled: false
+                  patch:
+                    enabled: false
               prometheus:
                 prometheusSpec:
                   retention: 7d
