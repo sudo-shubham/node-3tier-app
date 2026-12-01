@@ -6,10 +6,10 @@ Production-grade, scalable, and secure 3-tier Node.js application (`web` ↔ `ap
 
 | Service | URL | Notes |
 | --- | --- | --- |
-| **Web (CloudFront HTTPS)** | `https://d1zo6j7gtndm50.cloudfront.net/` | Edge-cached HTTPS endpoint (`/healthz`, `/readyz`, `/metrics`) |
-| **API (CloudFront HTTPS)** | `https://d1zo6j7gtndm50.cloudfront.net/api/status` | Queries private RDS PostgreSQL 16 over TLS |
-| **Web & API (Direct ALB)** | `http://k8s-prod-node3tie-c377066ff7-1636040045.ap-southeast-2.elb.amazonaws.com` | Public ALB Ingress (`/` → `web:3000`, `/api` → `api:3001`) |
-| **ArgoCD UI (ALB)** | `http://k8s-argocd-argocdse-7697cc1fbb-2071887725.ap-southeast-2.elb.amazonaws.com` | Username: `admin` (`kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" \| base64 -d`) |
+| **Web (CloudFront HTTPS)** | [https://d1zo6j7gtndm50.cloudfront.net/](https://d1zo6j7gtndm50.cloudfront.net/) | Edge-cached HTTPS endpoint (`/healthz`, `/readyz`, `/metrics`) |
+| **API (CloudFront HTTPS)** | [https://d1zo6j7gtndm50.cloudfront.net/api/status](https://d1zo6j7gtndm50.cloudfront.net/api/status) | Queries private RDS PostgreSQL 16 over TLS |
+| **Web & API (Direct ALB)** | [http://k8s-prod-node3tie-c377066ff7-1636040045.ap-southeast-2.elb.amazonaws.com](http://k8s-prod-node3tie-c377066ff7-1636040045.ap-southeast-2.elb.amazonaws.com) | Public ALB Ingress (`/` → `web:3000`, `/api` → `api:3001`) |
+| **ArgoCD UI (ALB)** | [http://k8s-argocd-argocdse-7697cc1fbb-2071887725.ap-southeast-2.elb.amazonaws.com](http://k8s-argocd-argocdse-7697cc1fbb-2071887725.ap-southeast-2.elb.amazonaws.com) | Username: `admin` (`kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" \| base64 -d`) |
 
 ---
 
@@ -96,7 +96,7 @@ Defined in [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml):
 
 ## Architecture & Design
 
-See [docs/architecture.md](docs/architecture.md) for the full system diagram, CI/CD flow, security boundaries, and failure-handling details.
+See [docs/architecture.md](docs/architecture.md) for the full system diagram, CI/CD flow, security boundaries, and failure-handling details, and [docs/interview-guide.md](docs/interview-guide.md) for the complete interview Q&A and code walkthrough (health checks, metrics, and unit tests).
 
 ---
 
