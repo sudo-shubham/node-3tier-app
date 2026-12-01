@@ -4,6 +4,7 @@ aws_region                 = "ap-southeast-2"
 availability_zones         = ["ap-southeast-2a", "ap-southeast-2b"]
 eks_node_instance_type     = "t3.small"
 db_multi_az                = false
+alb_origin_domain          = "k8s-prod-node3tie-c377066ff7-1636040045.ap-southeast-2.elb.amazonaws.com"
 enable_argocd              = true
 enable_eks_addons          = true
 git_repo_url               = "https://github.com/sudo-shubham/node-3tier-app.git"

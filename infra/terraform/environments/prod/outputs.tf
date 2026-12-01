@@ -10,10 +10,6 @@ output "rds_endpoint" {
   value = module.node_3tier.rds_endpoint
 }
 
-output "backup_bucket" {
-  value = module.node_3tier.backup_bucket
-}
-
 output "cloudfront_domain" {
   value = module.node_3tier.cloudfront_domain
 }

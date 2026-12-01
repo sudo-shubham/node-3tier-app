@@ -13,11 +13,6 @@ output "rds_endpoint" {
   value       = aws_db_instance.postgres.endpoint
 }
 
-output "backup_bucket" {
-  description = "S3 bucket for daily DB backups"
-  value       = aws_s3_bucket.backups.bucket
-}
-
 output "ecr_web_url" {
   description = "ECR repository URL for web tier"
   value       = aws_ecr_repository.web.repository_url
