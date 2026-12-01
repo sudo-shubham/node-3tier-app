@@ -37,7 +37,7 @@ jobs:
           npm test
 
       - name: Validate shell scripts
-        run: bash -n scripts/backup/*.sh scripts/validate.sh
+        run: bash -n scripts/validate.sh
 
       - uses: hashicorp/setup-terraform@v3
         with:

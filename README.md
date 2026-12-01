@@ -38,7 +38,6 @@ Production-grade, scalable, and secure 3-tier Node.js application (`web` ↔ `ap
 │   ├── helm/node-3tier/              # App Helm chart (Deployments, HPA, PDB, Ingress, ServiceMonitor, PrometheusRule)
 │   └── argocd/                       # GitOps ApplicationSets (cluster-addons.yaml, cluster-application.yaml)
 ├── scripts/
-│   ├── backup/                       # Manual pg_dump / pg_restore helper scripts
 │   └── validate.sh                   # Full local lint, test, Terraform & Helm validation suite
 ├── .github/workflows/ci-cd.yml       # GitHub Actions CI/CD (test, lint, IaC validate, ECR push, GitOps bump)
 ├── docs/architecture.md              # Architecture & CI/CD Mermaid diagrams + design summary
