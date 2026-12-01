@@ -3,16 +3,38 @@ var path = require('path');
 var logger = require('morgan');
 var cookieParser = require('cookie-parser');
 var bodyParser = require('body-parser');
+var promClient = require('prom-client');
 
 var routes = require('./routes/index');
 
 var app = express();
 
-var webMetrics = {
-  requestsTotal: 0,
-  errorsTotal: 0,
-  startedAt: Date.now()
-};
+var register = new promClient.Registry();
+promClient.collectDefaultMetrics({ register: register });
+
+var startedAt = Date.now();
+var webRequestsTotal = new promClient.Counter({
+  name: 'web_http_requests_total',
+  help: 'Total HTTP requests',
+  registers: [register]
+});
+var webErrorsTotal = new promClient.Counter({
+  name: 'web_http_errors_total',
+  help: 'Total HTTP 5xx responses',
+  registers: [register]
+});
+var webRequestDuration = new promClient.Histogram({
+  name: 'web_http_request_duration_seconds',
+  help: 'HTTP request duration in seconds',
+  labelNames: ['method', 'status'],
+  buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5],
+  registers: [register]
+});
+var webUptimeSeconds = new promClient.Gauge({
+  name: 'web_uptime_seconds',
+  help: 'Process uptime in seconds',
+  registers: [register]
+});
 
 // view engine setup
 app.set('views', path.join(__dirname, 'views'));
@@ -21,17 +43,22 @@ app.set('view engine', 'jade');
 // Structured JSON logging to stdout + request metrics
 app.use(logger(function(tokens, req, res) {
   var status = Number(tokens.status(req, res));
-  webMetrics.requestsTotal += 1;
+  var responseTimeMs = Number(tokens['response-time'](req, res)) || 0;
+  webRequestsTotal.inc();
   if (status >= 500) {
-    webMetrics.errorsTotal += 1;
+    webErrorsTotal.inc();
   }
+  webRequestDuration.observe(
+    { method: tokens.method(req, res), status: String(status) },
+    responseTimeMs / 1000
+  );
   return JSON.stringify({
     timestamp: new Date().toISOString(),
     service: 'web',
     method: tokens.method(req, res),
     path: tokens.url(req, res),
     status: status,
-    response_time_ms: Number(tokens['response-time'](req, res))
+    response_time_ms: responseTimeMs
   });
 }));
 
@@ -49,20 +76,10 @@ app.get('/readyz', function(req, res) {
   res.status(200).json({ status: 'ready', service: 'web' });
 });
 
-app.get('/metrics', function(req, res) {
-  var uptimeSec = Math.floor((Date.now() - webMetrics.startedAt) / 1000);
-  res.set('Content-Type', 'text/plain; version=0.0.4');
-  res.status(200).send(
-    '# HELP web_http_requests_total Total HTTP requests\n' +
-    '# TYPE web_http_requests_total counter\n' +
-    'web_http_requests_total ' + webMetrics.requestsTotal + '\n' +
-    '# HELP web_http_errors_total Total HTTP 5xx responses\n' +
-    '# TYPE web_http_errors_total counter\n' +
-    'web_http_errors_total ' + webMetrics.errorsTotal + '\n' +
-    '# HELP web_uptime_seconds Process uptime in seconds\n' +
-    '# TYPE web_uptime_seconds gauge\n' +
-    'web_uptime_seconds ' + uptimeSec + '\n'
-  );
+app.get('/metrics', async function(req, res) {
+  webUptimeSeconds.set(Math.floor((Date.now() - startedAt) / 1000));
+  res.set('Content-Type', register.contentType);
+  res.status(200).send(await register.metrics());
 });
 
 app.use('/', routes);

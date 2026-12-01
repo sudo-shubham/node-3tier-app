@@ -66,7 +66,9 @@ test('GET /metrics exposes Prometheus metrics', async () => {
     assert.equal(res.status, 200);
     const text = await res.text();
     assert.match(text, /api_http_requests_total/);
+    assert.match(text, /api_http_request_duration_seconds/);
     assert.match(text, /api_uptime_seconds/);
+    assert.match(text, /nodejs_version_info/);
   } finally {
     server.close();
   }

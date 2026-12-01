@@ -1,14 +1,36 @@
 var express = require('express');
 var uuid = require('node-uuid');
 var { Pool } = require('pg');
+var promClient = require('prom-client');
 
 var app = express();
 
-var metrics = {
-  requestsTotal: 0,
-  errorsTotal: 0,
-  startedAt: Date.now()
-};
+var register = new promClient.Registry();
+promClient.collectDefaultMetrics({ register: register });
+
+var startedAt = Date.now();
+var httpRequestsTotal = new promClient.Counter({
+  name: 'api_http_requests_total',
+  help: 'Total HTTP requests',
+  registers: [register]
+});
+var httpErrorsTotal = new promClient.Counter({
+  name: 'api_http_errors_total',
+  help: 'Total HTTP 5xx responses',
+  registers: [register]
+});
+var httpRequestDuration = new promClient.Histogram({
+  name: 'api_http_request_duration_seconds',
+  help: 'HTTP request duration in seconds',
+  labelNames: ['method', 'status'],
+  buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5],
+  registers: [register]
+});
+var uptimeSeconds = new promClient.Gauge({
+  name: 'api_uptime_seconds',
+  help: 'Process uptime in seconds',
+  registers: [register]
+});
 
 var pool = null;
 function getPool() {
@@ -32,17 +54,22 @@ function getPool() {
 app.use(function(req, res, next) {
   var start = Date.now();
   res.on('finish', function() {
-    metrics.requestsTotal += 1;
+    var durationMs = Date.now() - start;
+    httpRequestsTotal.inc();
     if (res.statusCode >= 500) {
-      metrics.errorsTotal += 1;
+      httpErrorsTotal.inc();
     }
+    httpRequestDuration.observe(
+      { method: req.method, status: String(res.statusCode) },
+      durationMs / 1000
+    );
     console.log(JSON.stringify({
       timestamp: new Date().toISOString(),
       service: 'api',
       method: req.method,
       path: req.originalUrl,
       status: res.statusCode,
-      duration_ms: Date.now() - start
+      duration_ms: durationMs
     }));
   });
   next();
@@ -64,20 +91,10 @@ app.get('/readyz', function(req, res) {
 });
 
 // Prometheus-compatible metrics endpoint
-app.get('/metrics', function(req, res) {
-  var uptimeSec = Math.floor((Date.now() - metrics.startedAt) / 1000);
-  res.set('Content-Type', 'text/plain; version=0.0.4');
-  res.status(200).send(
-    '# HELP api_http_requests_total Total HTTP requests\n' +
-    '# TYPE api_http_requests_total counter\n' +
-    'api_http_requests_total ' + metrics.requestsTotal + '\n' +
-    '# HELP api_http_errors_total Total HTTP 5xx responses\n' +
-    '# TYPE api_http_errors_total counter\n' +
-    'api_http_errors_total ' + metrics.errorsTotal + '\n' +
-    '# HELP api_uptime_seconds Process uptime in seconds\n' +
-    '# TYPE api_uptime_seconds gauge\n' +
-    'api_uptime_seconds ' + uptimeSec + '\n'
-  );
+app.get('/metrics', async function(req, res) {
+  uptimeSeconds.set(Math.floor((Date.now() - startedAt) / 1000));
+  res.set('Content-Type', register.contentType);
+  res.status(200).send(await register.metrics());
 });
 
 // Main API status route
