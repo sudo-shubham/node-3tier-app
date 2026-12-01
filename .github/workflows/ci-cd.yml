@@ -22,17 +22,22 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Install and test API tier
+      - name: Install, lint, and test API tier
         working-directory: api
         run: |
           npm install
+          npm run lint
           npm test
 
-      - name: Install and test Web tier
+      - name: Install, lint, and test Web tier
         working-directory: web
         run: |
           npm install
+          npm run lint
           npm test
+
+      - name: Validate shell scripts
+        run: bash -n scripts/runtime/*.sh scripts/backup/*.sh
 
       - uses: hashicorp/setup-terraform@v3
         with:
@@ -45,8 +50,10 @@ jobs:
           terraform -chdir=infra/terraform/environments/prod validate
 
       - uses: azure/setup-helm@v4
-      - name: Helm lint
-        run: helm lint infra/helm/node-3tier
+      - name: Helm lint & template render
+        run: |
+          helm lint infra/helm/node-3tier
+          helm template node-3tier infra/helm/node-3tier >/dev/null
 
   build-and-gitops-sync:
     name: Build ECR Images & Update ArgoCD Manifest

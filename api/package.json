@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node ./bin/www",
+    "lint": "node --check app.js bin/www test/app.test.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
