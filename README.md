@@ -21,7 +21,7 @@ Production-grade, scalable, and secure 3-tier Node.js application (`web` ↔ `ap
   2. **`cluster-application`** ([cluster-application.yaml](infra/argocd/cluster-application.yaml)): Manages the `node-3tier-prod` Helm release ([infra/helm/node-3tier](infra/helm/node-3tier)).
 - **Database & Backups**: Private RDS PostgreSQL 16 in isolated DB subnets (no public IP), accessible only from EKS security groups over TLS (`DB_SSL=true`), with AWS-managed automated daily snapshots and Point-in-Time Recovery (PITR).
 - **Ingress & CDN**: AWS Load Balancer Controller exposes `argocd-server` and `node-3tier-prod-ingress` (`/` → `web:3000`, `/api` → `api:3001`) via internet-facing ALBs, fronted by CloudFront (`PriceClass_100`) for edge TLS termination and caching.
-- **Observability**: `/healthz`, `/readyz`, `/metrics`, and structured JSON logs on both `web` and `api`; Fluent Bit ships container logs to CloudWatch Logs; Prometheus `ServiceMonitor` & `PrometheusRule` alert on 5xx errors and pod restarts.
+- **Observability**: `/healthz`, `/readyz`, `prom-client` `/metrics` (counters, HTTP duration histograms, and Node.js runtime metrics), and structured JSON logs on both `web` and `api`; Fluent Bit ships container logs to CloudWatch Logs; Prometheus `ServiceMonitor` & `PrometheusRule` alert on 5xx errors and pod restarts.
 
 ---
 

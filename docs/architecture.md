@@ -62,5 +62,5 @@ flowchart LR
 | **Automated CI/CD + tests** | `.github/workflows/ci-cd.yml` runs `npm run lint` + `npm test`, `bash -n`, `terraform fmt -check`, `terraform validate`, `helm lint`, and `helm template`; pushes images to ECR and bumps image tags in `values.yaml` when AWS secrets are configured. |
 | **Daily DB backups** | RDS automated daily backups (`backup_retention_period = 1` on Free Tier; up to 35 days) with continuous WAL archiving and Point-in-Time Recovery (PITR) in AWS-managed S3. |
 | **Off-host centralized logs** | Web & API emit structured JSON logs to stdout; `aws-for-fluent-bit` (IRSA-enabled) ships logs off-host to CloudWatch Log Groups (`/eks/node-3tier-prod/web`). |
-| **Historical metrics & alerting** | Web & API expose `/metrics` (Prometheus format) scraped by `kube-prometheus-stack` (Prometheus, Grafana, Alertmanager) via `ServiceMonitor` & `PrometheusRule`, alongside CloudWatch Dashboards & RDS CPU Alarms. |
+| **Historical metrics & alerting** | Web & API expose `/metrics` via `prom-client` (request/error counters, HTTP duration histograms, and Node.js runtime metrics), scraped by `kube-prometheus-stack` (Prometheus, Grafana, Alertmanager) via `ServiceMonitor` & `PrometheusRule`, alongside CloudWatch Dashboards & RDS CPU Alarms. |
 | **CDN** | Amazon CloudFront (`PriceClass_100`) routes global HTTPS traffic to the Web/API ALB origin. |
