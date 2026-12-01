@@ -13,7 +13,6 @@ module "node_3tier" {
   db_multi_az                = var.db_multi_az
   alb_origin_domain          = var.alb_origin_domain
   enable_argocd              = var.enable_argocd
-  enable_monitoring_operator = var.enable_monitoring_operator
   enable_eks_addons          = var.enable_eks_addons
   git_repo_url               = var.git_repo_url
   git_target_revision        = var.git_target_revision

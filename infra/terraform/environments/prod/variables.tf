@@ -59,11 +59,6 @@ variable "enable_argocd" {
   default = true
 }
 
-variable "enable_monitoring_operator" {
-  type    = bool
-  default = true
-}
-
 variable "enable_eks_addons" {
   type    = bool
   default = true

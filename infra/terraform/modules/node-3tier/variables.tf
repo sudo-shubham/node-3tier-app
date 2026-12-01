@@ -83,12 +83,6 @@ variable "git_target_revision" {
   default     = "main"
 }
 
-variable "enable_monitoring_operator" {
-  description = "Deploy kube-prometheus-stack (Prometheus Operator, Grafana, Alertmanager) on EKS"
-  type        = bool
-  default     = true
-}
-
 variable "grafana_admin_password" {
   description = "Admin password for Grafana deployed by Prometheus Operator"
   type        = string
@@ -97,7 +91,7 @@ variable "grafana_admin_password" {
 }
 
 variable "enable_eks_addons" {
-  description = "Deploy EKS add-ons (AWS Load Balancer Controller, metrics-server, Fluent Bit)"
+  description = "Create OIDC provider and IRSA roles for EKS add-ons (ALB controller, Fluent Bit). Helm installs are managed by ArgoCD."
   type        = bool
   default     = true
 }

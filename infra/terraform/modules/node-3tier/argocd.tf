@@ -1,4 +1,4 @@
-# ArgoCD GitOps controller installed on EKS via Helm
+# ArgoCD GitOps controller — installed via Terraform (the ONLY workload not managed by ArgoCD)
 resource "helm_release" "argocd" {
   count            = var.enable_argocd ? 1 : 0
   name             = "argocd"
@@ -7,19 +7,24 @@ resource "helm_release" "argocd" {
   version          = "7.6.12"
   namespace        = "argocd"
   create_namespace = true
+  timeout          = 600
 
   values = [
     yamlencode({
+      global = {
+        domain = ""
+      }
       server = {
         service = {
-          type = "LoadBalancer"
+          type = "ClusterIP"
         }
         ingress = {
           enabled          = true
           ingressClassName = "alb"
           annotations = {
-            "alb.ingress.kubernetes.io/scheme"      = "internet-facing"
-            "alb.ingress.kubernetes.io/target-type" = "ip"
+            "alb.ingress.kubernetes.io/scheme"           = "internet-facing"
+            "alb.ingress.kubernetes.io/target-type"      = "ip"
+            "alb.ingress.kubernetes.io/healthcheck-path" = "/healthz"
           }
         }
       }
@@ -34,10 +39,13 @@ resource "helm_release" "argocd" {
   depends_on = [aws_eks_node_group.main]
 }
 
-# ArgoCD Application deployed via argocd-apps Helm chart (works in a single terraform apply)
-resource "helm_release" "node_3tier_app" {
+# ---------------------------------------------------------------------------
+# Bootstrap App-of-Apps — points ArgoCD to infra/argocd/ in the Git repo,
+# where cluster-addons.yaml and cluster-application.yaml ApplicationSets live.
+# ---------------------------------------------------------------------------
+resource "helm_release" "argocd_apps" {
   count      = var.enable_argocd ? 1 : 0
-  name       = "${var.project_name}-argocd-app"
+  name       = "${var.project_name}-argocd-apps"
   repository = "https://argoproj.github.io/argo-helm"
   chart      = "argocd-apps"
   version    = "2.0.2"
@@ -46,34 +54,23 @@ resource "helm_release" "node_3tier_app" {
   values = [
     yamlencode({
       applications = {
-        "${var.project_name}-${var.environment}" = {
+        "root-apps" = {
           namespace = "argocd"
           project   = "default"
           source = {
             repoURL        = var.git_repo_url
             targetRevision = var.git_target_revision
-            path           = "infra/helm/node-3tier"
-            helm = {
-              valueFiles = ["values.yaml"]
-              parameters = [
-                { name = "global.environment", value = var.environment },
-                { name = "database.host", value = aws_db_instance.postgres.address },
-                { name = "database.name", value = var.db_name },
-                { name = "database.user", value = var.db_username },
-                { name = "backup.s3Bucket", value = aws_s3_bucket.backups.bucket }
-              ]
-            }
+            path           = "infra/argocd"
           }
           destination = {
             server    = "https://kubernetes.default.svc"
-            namespace = var.environment
+            namespace = "argocd"
           }
           syncPolicy = {
             automated = {
               prune    = true
               selfHeal = true
             }
-            syncOptions = ["CreateNamespace=true"]
           }
         }
       }

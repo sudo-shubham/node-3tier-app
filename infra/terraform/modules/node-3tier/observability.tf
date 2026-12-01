@@ -27,8 +27,8 @@ resource "aws_cloudwatch_dashboard" "main" {
         width  = 12
         height = 6
         properties = {
-          title   = "RDS PostgreSQL CPU & Connections"
-          region  = var.aws_region
+          title  = "RDS PostgreSQL CPU & Connections"
+          region = var.aws_region
           metrics = [
             ["AWS/RDS", "CPUUtilization", "DBInstanceIdentifier", aws_db_instance.postgres.id],
             ["AWS/RDS", "DatabaseConnections", "DBInstanceIdentifier", aws_db_instance.postgres.id]
@@ -44,8 +44,8 @@ resource "aws_cloudwatch_dashboard" "main" {
         width  = 12
         height = 6
         properties = {
-          title   = "CloudFront Requests & 5xx Error Rate"
-          region  = "us-east-1"
+          title  = "CloudFront Requests & 5xx Error Rate"
+          region = "us-east-1"
           metrics = [
             ["AWS/CloudFront", "Requests", "DistributionId", aws_cloudfront_distribution.cdn.id, "Region", "Global"],
             ["AWS/CloudFront", "5xxErrorRate", "DistributionId", aws_cloudfront_distribution.cdn.id, "Region", "Global"]
