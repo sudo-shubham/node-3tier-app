@@ -1,0 +1,53 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: cluster-application
+  namespace: argocd
+spec:
+  goTemplate: true
+  generators:
+    - list:
+        elements:
+          - name: node-3tier-prod
+            environment: prod
+            namespace: prod
+  template:
+    metadata:
+      name: "{{ .name }}"
+      labels:
+        app.kubernetes.io/part-of: cluster-application
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/sudo-shubham/node-3tier-app.git
+        targetRevision: main
+        path: infra/helm/node-3tier
+        helm:
+          valueFiles:
+            - values.yaml
+          parameters:
+            - name: global.environment
+              value: "{{ .environment }}"
+            - name: database.host
+              value: node-3tier-prod-db.cdso0g2u0zkr.ap-southeast-2.rds.amazonaws.com
+            - name: database.name
+              value: appdb
+            - name: database.user
+              value: appuser
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{ .namespace }}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+      retry:
+        limit: 5
+        backoff:
+          duration: 5s
+          factor: 2
+          maxDuration: 3m
