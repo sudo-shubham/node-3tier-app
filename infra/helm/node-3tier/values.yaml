@@ -7,7 +7,7 @@ web:
   maxReplicas: 10
   image:
     repository: 937370810720.dkr.ecr.ap-southeast-2.amazonaws.com/node-3tier-web
-    tag: 62007e0b85aef9d647609476e16affc25df57bc1
+    tag: 2c58b141ee1c463c0449e247c8897e646f568edc
     pullPolicy: Always
   port: 3000
   resources:
@@ -24,7 +24,7 @@ api:
   maxReplicas: 10
   image:
     repository: 937370810720.dkr.ecr.ap-southeast-2.amazonaws.com/node-3tier-api
-    tag: 62007e0b85aef9d647609476e16affc25df57bc1
+    tag: 2c58b141ee1c463c0449e247c8897e646f568edc
     pullPolicy: Always
   port: 3001
   resources:
