@@ -21,7 +21,8 @@ function getPool() {
       port: process.env.DBPORT ? parseInt(process.env.DBPORT, 10) : 5432,
       max: 10,
       idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 5000
+      connectionTimeoutMillis: 5000,
+      ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false
     });
   }
   return pool;

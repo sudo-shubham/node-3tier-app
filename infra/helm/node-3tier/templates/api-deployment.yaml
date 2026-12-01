@@ -61,6 +61,8 @@ spec:
               value: {{ .Values.database.host | quote }}
             - name: DBPORT
               value: {{ .Values.database.port | quote }}
+            - name: DB_SSL
+              value: "true"
             - name: DB
               value: {{ .Values.database.name | quote }}
             - name: DBUSER
