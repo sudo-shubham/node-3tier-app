@@ -9,11 +9,6 @@ resource "aws_cloudwatch_log_group" "api" {
   retention_in_days = 7
 }
 
-resource "aws_cloudwatch_log_group" "db_backup" {
-  name              = "/eks/${var.project_name}-${var.environment}/db-backup"
-  retention_in_days = 7
-}
-
 # Historical Metrics Dashboard
 resource "aws_cloudwatch_dashboard" "main" {
   dashboard_name = "${var.project_name}-${var.environment}-metrics"

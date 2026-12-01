@@ -83,13 +83,6 @@ variable "git_target_revision" {
   default     = "main"
 }
 
-variable "grafana_admin_password" {
-  description = "Admin password for Grafana deployed by Prometheus Operator"
-  type        = string
-  sensitive   = true
-  default     = "admin"
-}
-
 variable "enable_eks_addons" {
   description = "Create OIDC provider and IRSA roles for EKS add-ons (ALB controller, Fluent Bit). Helm installs are managed by ArgoCD."
   type        = bool
