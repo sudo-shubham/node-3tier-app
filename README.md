@@ -2,6 +2,15 @@
 
 Production-grade, scalable, and secure 3-tier Node.js application (`web` ↔ `api` ↔ `postgres`) deployed on AWS (`ap-southeast-2`) using **Terraform**, **EKS**, **ArgoCD** (App-of-Apps with `ApplicationSet`s), **Helm**, **Prometheus Operator** (`kube-prometheus-stack`), **CloudWatch Logs**, **RDS Automated Backups**, and **CloudFront CDN**.
 
+## Live Endpoints
+
+| Service | URL | Notes |
+| --- | --- | --- |
+| **Web (CloudFront HTTPS)** | `https://d1zo6j7gtndm50.cloudfront.net/` | Edge-cached HTTPS endpoint (`/healthz`, `/readyz`, `/metrics`) |
+| **API (CloudFront HTTPS)** | `https://d1zo6j7gtndm50.cloudfront.net/api/status` | Queries private RDS PostgreSQL 16 over TLS |
+| **Web & API (Direct ALB)** | `http://k8s-prod-node3tie-c377066ff7-1636040045.ap-southeast-2.elb.amazonaws.com` | Public ALB Ingress (`/` → `web:3000`, `/api` → `api:3001`) |
+| **ArgoCD UI (ALB)** | `http://k8s-argocd-argocdse-7697cc1fbb-2071887725.ap-southeast-2.elb.amazonaws.com` | Username: `admin` (`kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" \| base64 -d`) |
+
 ---
 
 ## Architecture Overview
