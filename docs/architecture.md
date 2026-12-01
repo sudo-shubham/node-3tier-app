@@ -76,3 +76,4 @@ The current `prod` deployment is tuned for low cost / AWS Free Tier (`t3.small` 
 | **EKS Compute & Autoscaling** | `3 × t3.small` Managed Node Group | `t3.medium` / `m6i.large` nodes + **Karpenter** node autoscaler | Higher pod density & faster workload bin-packing |
 | **CDN & Edge Security** | CloudFront `PriceClass_100` (default cert) | `PriceClass_All` + **AWS WAF** + **Route 53 + ACM custom TLS** | Global edge PoPs, DDoS/OWASP protection, custom domain |
 | **Observability Retention** | 7-day CloudWatch & Prometheus retention | 30–90 day retention + **Amazon Managed Prometheus / Grafana** | Long-term historical capacity planning |
+| **Terraform Pipeline** | CI checks `fmt` & `validate`; manual CLI `apply` | **Atlantis** (PR `plan`/`apply` + state locks) or **GitHub Actions OIDC + Environment approval** | Automated, auditable IaC reviews & drift prevention |
