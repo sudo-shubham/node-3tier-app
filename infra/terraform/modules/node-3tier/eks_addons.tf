@@ -40,6 +40,12 @@ resource "aws_iam_role_policy_attachment" "alb_controller" {
   policy_arn = "arn:aws:iam::aws:policy/ElasticLoadBalancingFullAccess"
 }
 
+resource "aws_iam_role_policy_attachment" "alb_controller_ec2" {
+  count      = var.enable_eks_addons ? 1 : 0
+  role       = aws_iam_role.alb_controller[0].name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEC2FullAccess"
+}
+
 # ---------------------------------------------------------------------------
 # IAM Role (IRSA) for Fluent Bit → CloudWatch Logs
 # The actual Helm install is done by ArgoCD (see argocd.tf)
