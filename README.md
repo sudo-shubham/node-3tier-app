@@ -98,3 +98,20 @@ Defined in [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml):
 ## Architecture & Design
 
 See [docs/architecture.md](docs/architecture.md) for the full system diagram, CI/CD flow, security boundaries, and failure-handling details.
+
+---
+
+## Security, High Availability & Possible Enhancements
+
+The current `prod` deployment is **cost-optimized / AWS Free Tier friendly** (`3 × t3.small`, single-AZ `db.t3.micro`, 1 NAT Gateway, `PriceClass_100`). It includes private DB subnet isolation, RDS TLS (`DB_SSL=true`), non-root pods (`runAsUser: 100`), IRSA, multi-AZ EKS nodes, HPA, PDB, `topologySpreadConstraints`, and least-privilege ECR CI credentials.
+
+For a full enterprise production environment, the following enhancements are recommended:
+
+| Area | Current State (Cost-Optimized) | Recommended Enterprise Enhancement |
+| --- | --- | --- |
+| **RDS High Availability & Backups** | Single-AZ `db.t3.micro` (`db_multi_az = false`), 1-day Free Tier retention | Enable **`db_multi_az = true`**, larger instance (`db.t3.medium`+), and **7–35 day** backup retention |
+| **NAT Gateway** | 1 NAT Gateway (single-AZ egress SPOF) | Deploy **1 NAT Gateway per AZ** |
+| **End-to-End TLS & Edge Security** | CloudFront terminates HTTPS; CloudFront → ALB & ArgoCD UI use HTTP (`port 80`), and ALB is directly reachable | Add **Route 53 + ACM TLS** on ALBs, restrict ALB SG to **CloudFront managed prefix list**, attach **AWS WAF**, and restrict ArgoCD UI (VPN/IP allowlist + SSO) |
+| **Secrets & TLS Verification** | DB password in Terraform vars / K8s Secret, `rejectUnauthorized: false` in `api/app.js`, static IAM keys in GitHub Secrets | Store DB password in **AWS Secrets Manager + External Secrets Operator**, verify the **RDS CA cert**, and switch GitHub Actions to **IAM OIDC (`role-to-assume`)** |
+| **IAM & Pod Isolation** | Broad AWS managed policies for ALB Controller & Fluent Bit IRSA; no `NetworkPolicy` | Scope IRSA roles to minimal custom IAM policies and add Kubernetes **`NetworkPolicy`** rules across `prod`, `monitoring`, and `argocd` |
+| **Node Pod Density** | `t3.small` capped at 11 pods/node (`kubelet --max-pods=11`) | Use **`t3.medium`+** or **Karpenter** (with VPC CNI prefix delegation on new nodes) for higher pod density during rolling updates |
