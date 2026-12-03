@@ -21,7 +21,7 @@ spec:
     spec:
       project: default
       source:
-        repoURL: https://github.com/sudo-shubham/node-3tier-app.git
+        repoURL: https://github.com/sudo-shubham/aws-eks-gitops-3tier.git
         targetRevision: main
         path: infra/helm/node-3tier
         helm:

@@ -1,18 +1,22 @@
-# Scalable 3-Tier Node.js Application & Continuous Delivery Architecture
+# AWS EKS GitOps 3-Tier Platform
 
-Production-grade, scalable, and secure 3-tier Node.js application (`web` ↔ `api` ↔ `postgres`) deployed on AWS (`ap-southeast-2`) using **Terraform**, **EKS**, **ArgoCD** (App-of-Apps with `ApplicationSet`s), **Helm**, **External Secrets Operator** (AWS Secrets Manager), **Prometheus Operator** (`kube-prometheus-stack`), **CloudWatch Logs**, **RDS Automated Backups**, and **CloudFront CDN**.
+A production-style, cloud-native **3-tier Node.js application** (`web` ↔ `api` ↔ `postgres`) on **AWS EKS**, provisioned with **Terraform** and delivered via **ArgoCD App-of-Apps (`ApplicationSet`s)**, **Helm**, **AWS Secrets Manager + External Secrets Operator**, **Prometheus Operator**, **Fluent Bit → CloudWatch**, and **Amazon CloudFront**.
 
 ---
 
-## Architecture Overview
+## Key Highlights
 
-- **GitOps-First EKS**: Terraform provisions the AWS infrastructure (VPC, EKS, RDS, ECR, CloudFront, IRSA roles) and installs **only ArgoCD** plus a `root-apps` bootstrap `Application` pointing to `infra/argocd/`.
-- **Two ArgoCD `ApplicationSet`s**:
-  1. **`cluster-addons`** ([cluster-addons.yaml](infra/argocd/cluster-addons.yaml)): Manages `aws-load-balancer-controller`, `metrics-server`, `aws-for-fluent-bit`, and `kube-prometheus-stack` (Prometheus, Grafana, Alertmanager).
-  2. **`cluster-application`** ([cluster-application.yaml](infra/argocd/cluster-application.yaml)): Manages the `node-3tier-prod` Helm release ([infra/helm/node-3tier](infra/helm/node-3tier)).
-- **Database & Backups**: Private RDS PostgreSQL 16 in isolated DB subnets (no public IP), accessible only from EKS security groups over TLS (`DB_SSL=true`), with AWS-managed automated daily snapshots and Point-in-Time Recovery (PITR).
-- **Ingress & CDN**: AWS Load Balancer Controller exposes `argocd-server` and `node-3tier-prod-ingress` (`/` → `web:3000`, `/api` → `api:3001`) via internet-facing ALBs, fronted by CloudFront (`PriceClass_100`) for edge TLS termination and caching.
-- **Observability**: `/healthz`, `/readyz`, `prom-client` `/metrics` (counters, HTTP duration histograms, and Node.js runtime metrics), and structured JSON logs on both `web` and `api`; Fluent Bit ships container logs to CloudWatch Logs; Prometheus `ServiceMonitor` & `PrometheusRule` alert on 5xx errors and pod restarts.
+- **Infrastructure as Code (Terraform)**: Modular AWS architecture (`VPC`, `EKS`, `RDS PostgreSQL 16`, `ECR`, `CloudFront`, `Secrets Manager`, `IRSA`, `CloudWatch`) using native S3 remote state locking (`use_lockfile = true`, no DynamoDB required).
+- **Pure GitOps on EKS**: Terraform installs **only ArgoCD** plus a `root-apps` bootstrap `Application`. All cluster add-ons and workloads are declaratively managed by two ArgoCD `ApplicationSet`s:
+  - **`cluster-addons`** ([cluster-addons.yaml](infra/argocd/cluster-addons.yaml)): `aws-load-balancer-controller`, `metrics-server`, `aws-for-fluent-bit`, `kube-prometheus-stack`, and `external-secrets`.
+  - **`cluster-application`** ([cluster-application.yaml](infra/argocd/cluster-application.yaml)): `node-3tier-prod` Helm release ([infra/helm/node-3tier](infra/helm/node-3tier)).
+- **Security & Secret Management**:
+  - Private RDS PostgreSQL 16 in isolated DB subnets (`publicly_accessible = false`, encrypted storage, TLS enforced via `DB_SSL=true`, SG restricted to EKS security groups).
+  - Zero plaintext DB secrets in Git: credentials live in **AWS Secrets Manager** and sync into Kubernetes via **External Secrets Operator** (`SecretStore` + `ExternalSecret` + IRSA).
+  - Non-root containers (`runAsNonRoot: true`, `runAsUser: 100`, `allowPrivilegeEscalation: false`) and IRSA for all AWS-facing controllers.
+- **High Availability & Zero-Downtime Rollouts**: Multi-AZ EKS nodes, `topologySpreadConstraints` across AZs, `HorizontalPodAutoscaler` (`2–10` replicas), `PodDisruptionBudget` (`minAvailable: 1`), `RollingUpdate` (`maxUnavailable: 0`), `/healthz` + `/readyz` probes, and RDS automated daily backups with Point-in-Time Recovery (PITR).
+- **Observability**: Both `web` and `api` emit structured JSON logs (shipped off-host by Fluent Bit to CloudWatch Logs) and expose `prom-client` `/metrics` (counters, HTTP duration histograms, and Node.js runtime metrics) scraped by Prometheus `ServiceMonitor` + `PrometheusRule` alerts.
+- **Automated CI Validation**: GitHub Actions ([.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml)) runs linting, `node:test` unit tests, `bash -n`, `terraform fmt -check`, `terraform validate`, `helm lint`, `helm template`, and `docker build` checks on every push/PR with zero stored AWS credentials.
 
 ---
 
@@ -20,34 +24,30 @@ Production-grade, scalable, and secure 3-tier Node.js application (`web` ↔ `ap
 
 ```text
 .
-├── api/                              # Express API tier (/healthz, /readyz, /metrics, DB_SSL, tests, Dockerfile)
-├── web/                              # Express/Jade Web tier (/healthz, /readyz, /metrics, tests, Dockerfile)
+├── api/                              # Express API tier (/healthz, /readyz, prom-client /metrics, DB_SSL, tests, Dockerfile)
+├── web/                              # Express/Jade Web tier (/healthz, /readyz, prom-client /metrics, tests, Dockerfile)
 ├── infra/
 │   ├── terraform/
-│   │   ├── modules/node-3tier/       # Reusable AWS module (VPC, EKS, RDS, ECR, CloudFront, IRSA, ArgoCD)
-│   │   └── environments/prod/        # Prod environment configuration (ap-southeast-2)
-│   ├── helm/node-3tier/              # App Helm chart (Deployments, HPA, PDB, Ingress, ServiceMonitor, PrometheusRule)
+│   │   ├── modules/node-3tier/       # Reusable AWS module (VPC, EKS, RDS, ECR, CloudFront, Secrets Manager, IRSA, ArgoCD)
+│   │   └── environments/prod/        # Production environment configuration (S3 native locking backend)
+│   ├── helm/node-3tier/              # App Helm chart (Deployments, HPA, PDB, Ingress, ExternalSecret, ServiceMonitor)
 │   └── argocd/                       # GitOps ApplicationSets (cluster-addons.yaml, cluster-application.yaml)
 ├── scripts/
-│   └── validate.sh                   # Full local lint, test, Terraform & Helm validation suite
-├── .github/workflows/ci-cd.yml       # GitHub Actions CI/CD (test, lint, IaC validate, ECR push, GitOps bump)
-├── docs/architecture.md              # Architecture & CI/CD Mermaid diagrams + design summary
-└── docker-compose.yml                # Local stack (Postgres, Redis, API, Web)
+│   └── validate.sh                   # Full local lint, unit test, Terraform & Helm validation suite
+├── .github/workflows/ci-cd.yml       # GitHub Actions CI pipeline (test, lint, IaC validate, Docker build check)
+├── docs/architecture.md              # System & CI/CD Mermaid diagrams + requirement mapping
+└── docker-compose.yml                # Local development stack (Postgres, Redis, API, Web)
 ```
 
 ---
 
 ## Quick Start (Local Development & Validation)
 
-1. **Run all lint, unit tests, Terraform & Helm checks**:
+1. **Run the full validation suite**:
    ```sh
    ./scripts/validate.sh
    ```
-   Or individually:
-   ```sh
-   (cd api && npm install && npm run lint && npm test)
-   (cd web && npm install && npm run lint && npm test)
-   ```
+   *(Runs `npm run lint` + `npm test` for `api` & `web`, `bash -n`, `terraform fmt -check`, `terraform validate`, `helm lint`, and `helm template`.)*
 
 2. **Start the local 3-tier stack**:
    ```sh
@@ -60,15 +60,17 @@ Production-grade, scalable, and secure 3-tier Node.js application (`web` ↔ `ap
 
 ## Production Deployment (AWS + GitOps)
 
-1. **Provision infrastructure & ArgoCD**:
+1. **Configure remote state & variables**:
+   - Set your S3 state bucket in [infra/terraform/environments/prod/backend.tf](infra/terraform/environments/prod/backend.tf).
+   - Provide the RDS master password via environment variable: `export TF_VAR_db_password="..."`.
+   - Replace placeholder values (`<AWS_ACCOUNT_ID>`, `<VPC_ID>`, `<RDS_ENDPOINT>`, `<ECR_REGISTRY>`) in [infra/argocd/cluster-addons.yaml](infra/argocd/cluster-addons.yaml) and [infra/argocd/cluster-application.yaml](infra/argocd/cluster-application.yaml) with your provisioned outputs.
+2. **Provision AWS infrastructure & ArgoCD**:
    ```sh
    terraform -chdir=infra/terraform/environments/prod init
    terraform -chdir=infra/terraform/environments/prod apply
    ```
-2. **Configure ArgoCD repository credentials** (for private Git repo sync):
-   Add a repository `Secret` in the `argocd` namespace labeled `argocd.argoproj.io/secret-type: repository`.
 3. **Sync & Verify**:
-   ArgoCD's `root-apps` automatically syncs `cluster-addons` and `cluster-application`:
+   ArgoCD's `root-apps` reconciles `cluster-addons` and `cluster-application`:
    ```sh
    kubectl get applicationsets,applications -n argocd
    kubectl get ingress -A
@@ -77,24 +79,15 @@ Production-grade, scalable, and secure 3-tier Node.js application (`web` ↔ `ap
 
 ---
 
-## CI/CD Pipeline (GitHub Actions)
-
-Defined in [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml):
-- **`test-and-validate`** (all pushes & PRs): Runs `npm run lint` + `npm test` for `api` and `web`, `bash -n` on shell scripts, `terraform fmt -check`, `terraform validate`, `helm lint`, `helm template`, and `docker build` verification (no AWS credentials stored in CI).
-
----
-
 ## Architecture & Design
 
-See [docs/architecture.md](docs/architecture.md) for the full system diagram, CI/CD flow, security boundaries, and failure-handling details, and [docs/interview-guide.md](docs/interview-guide.md) for the complete interview Q&A and code walkthrough (health checks, metrics, and unit tests).
+See [docs/architecture.md](docs/architecture.md) for the full system diagram, CI/CD flow, security boundaries, and failure-handling details.
 
 ---
 
-## Security, High Availability & Possible Enhancements
+## Security, High Availability & Production Enhancements
 
-The current `prod` deployment is **cost-optimized / AWS Free Tier friendly** (`3 × t3.small`, single-AZ `db.t3.micro`, 1 NAT Gateway, `PriceClass_100`). It includes private DB subnet isolation, RDS TLS (`DB_SSL=true`), non-root pods (`runAsUser: 100`), IRSA, multi-AZ EKS nodes, HPA, PDB, `topologySpreadConstraints`, and least-privilege ECR CI credentials.
-
-For a full enterprise production environment, the following enhancements are recommended:
+The default configuration is tuned for **low cost / AWS Free Tier compatibility** (`t3.small` nodes, single-AZ `db.t3.micro`, 1 NAT Gateway, CloudFront `PriceClass_100`). For a full enterprise production environment, the following enhancements are recommended:
 
 | Area | Current State (Cost-Optimized) | Recommended Enterprise Enhancement |
 | --- | --- | --- |

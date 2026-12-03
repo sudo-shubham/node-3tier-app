@@ -7,5 +7,5 @@ db_multi_az            = false
 alb_origin_domain      = "alb.node-3tier.example.com"
 enable_argocd          = true
 enable_eks_addons      = true
-git_repo_url           = "https://github.com/sudo-shubham/node-3tier-app.git"
+git_repo_url           = "https://github.com/sudo-shubham/aws-eks-gitops-3tier.git"
 git_target_revision    = "main"

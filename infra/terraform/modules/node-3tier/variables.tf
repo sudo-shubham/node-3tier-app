@@ -73,7 +73,7 @@ variable "enable_argocd" {
 variable "git_repo_url" {
   description = "Git repository URL watched by ArgoCD"
   type        = string
-  default     = "https://github.com/sudo-shubham/node-3tier-app.git"
+  default     = "https://github.com/sudo-shubham/aws-eks-gitops-3tier.git"
 }
 
 variable "git_target_revision" {
