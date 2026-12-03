@@ -1,15 +1,6 @@
 # Scalable 3-Tier Node.js Application & Continuous Delivery Architecture
 
-Production-grade, scalable, and secure 3-tier Node.js application (`web` ↔ `api` ↔ `postgres`) deployed on AWS (`ap-southeast-2`) using **Terraform**, **EKS**, **ArgoCD** (App-of-Apps with `ApplicationSet`s), **Helm**, **Prometheus Operator** (`kube-prometheus-stack`), **CloudWatch Logs**, **RDS Automated Backups**, and **CloudFront CDN**.
-
-## Live Endpoints
-
-| Service | URL | Notes |
-| --- | --- | --- |
-| **Web (CloudFront HTTPS)** | [https://d1zo6j7gtndm50.cloudfront.net/](https://d1zo6j7gtndm50.cloudfront.net/) | Edge-cached HTTPS endpoint (`/healthz`, `/readyz`, `/metrics`) |
-| **API (CloudFront HTTPS)** | [https://d1zo6j7gtndm50.cloudfront.net/api/status](https://d1zo6j7gtndm50.cloudfront.net/api/status) | Queries private RDS PostgreSQL 16 over TLS |
-| **Web & API (Direct ALB)** | [http://k8s-prod-node3tie-c377066ff7-1636040045.ap-southeast-2.elb.amazonaws.com](http://k8s-prod-node3tie-c377066ff7-1636040045.ap-southeast-2.elb.amazonaws.com) | Public ALB Ingress (`/` → `web:3000`, `/api` → `api:3001`) |
-| **ArgoCD UI (ALB)** | [http://k8s-argocd-argocdse-7697cc1fbb-2071887725.ap-southeast-2.elb.amazonaws.com](http://k8s-argocd-argocdse-7697cc1fbb-2071887725.ap-southeast-2.elb.amazonaws.com) | Username: `admin` (`kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" \| base64 -d`) |
+Production-grade, scalable, and secure 3-tier Node.js application (`web` ↔ `api` ↔ `postgres`) deployed on AWS (`ap-southeast-2`) using **Terraform**, **EKS**, **ArgoCD** (App-of-Apps with `ApplicationSet`s), **Helm**, **External Secrets Operator** (AWS Secrets Manager), **Prometheus Operator** (`kube-prometheus-stack`), **CloudWatch Logs**, **RDS Automated Backups**, and **CloudFront CDN**.
 
 ---
 
@@ -89,8 +80,7 @@ Production-grade, scalable, and secure 3-tier Node.js application (`web` ↔ `ap
 ## CI/CD Pipeline (GitHub Actions)
 
 Defined in [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml):
-- **`test-and-validate`** (all pushes & PRs): Runs `npm run lint` + `npm test` for `api` and `web`, `bash -n` on shell scripts, `terraform fmt -check`, `terraform validate`, `helm lint`, and `helm template`.
-- **`build-and-gitops-sync`** (pushes to `main`): When `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` repository secrets are configured, builds & pushes `node-3tier-web` and `node-3tier-api` images to ECR and bumps the image tag in [infra/helm/node-3tier/values.yaml](infra/helm/node-3tier/values.yaml) for ArgoCD to deploy.
+- **`test-and-validate`** (all pushes & PRs): Runs `npm run lint` + `npm test` for `api` and `web`, `bash -n` on shell scripts, `terraform fmt -check`, `terraform validate`, `helm lint`, `helm template`, and `docker build` verification (no AWS credentials stored in CI).
 
 ---
 
@@ -112,7 +102,7 @@ For a full enterprise production environment, the following enhancements are rec
 | **NAT Gateway** | 1 NAT Gateway (single-AZ egress SPOF) | Deploy **1 NAT Gateway per AZ** |
 | **End-to-End TLS & Edge Security** | CloudFront `PriceClass_100` terminates HTTPS; CloudFront → ALB & ArgoCD UI use HTTP (`port 80`), and ALB is directly reachable | Upgrade to **`PriceClass_All`**, add **Route 53 + ACM TLS** on ALBs, restrict ALB SG to **CloudFront managed prefix list**, attach **AWS WAF**, and restrict ArgoCD UI (VPN/IP allowlist + SSO) |
 | **Observability Retention** | 7-day CloudWatch & Prometheus retention | **30–90 day** retention + **Amazon Managed Prometheus / Grafana** for long-term capacity planning |
-| **Secrets & TLS Verification** | DB password in Terraform vars / K8s Secret, `rejectUnauthorized: false` in `api/app.js`, static IAM keys in GitHub Secrets | Store DB password in **AWS Secrets Manager + External Secrets Operator**, verify the **RDS CA cert**, and switch GitHub Actions to **IAM OIDC (`role-to-assume`)** |
+| **Secrets & TLS Verification** | DB password stored in AWS Secrets Manager + synced via External Secrets Operator; `rejectUnauthorized: false` in `api/app.js` | Verify the **RDS CA cert** (`rejectUnauthorized: true`) and use **IAM OIDC (`role-to-assume`)** if adding ECR push to CI |
 | **IAM & Pod Isolation** | Broad AWS managed policies for ALB Controller & Fluent Bit IRSA; no `NetworkPolicy` | Scope IRSA roles to minimal custom IAM policies and add Kubernetes **`NetworkPolicy`** rules across `prod`, `monitoring`, and `argocd` |
 | **Node Pod Density** | `t3.small` capped at 11 pods/node (`kubelet --max-pods=11`) | Use **`t3.medium`+** or **Karpenter** (with VPC CNI prefix delegation on new nodes) for higher pod density during rolling updates |
 | **Terraform Delivery Pipeline** | CI runs `terraform fmt -check` & `validate` only; `apply` is run manually from CLI | Adopt **Atlantis** (PR-driven `atlantis plan` / `atlantis apply` with locks) or **GitHub Actions (`plan` on PR + OIDC `apply` on `main` with Environment approval)** / **Terraform Cloud** |

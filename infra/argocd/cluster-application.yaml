@@ -31,7 +31,7 @@ spec:
             - name: global.environment
               value: "{{ .environment }}"
             - name: database.host
-              value: node-3tier-prod-db.cdso0g2u0zkr.ap-southeast-2.rds.amazonaws.com
+              value: <RDS_ENDPOINT>
             - name: database.name
               value: appdb
             - name: database.user

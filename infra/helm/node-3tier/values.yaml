@@ -6,8 +6,8 @@ web:
   minReplicas: 2
   maxReplicas: 10
   image:
-    repository: 937370810720.dkr.ecr.ap-southeast-2.amazonaws.com/node-3tier-web
-    tag: fc9f40fcdad75a12620cb7cb1a9bca4de1b6e129
+    repository: <AWS_ACCOUNT_ID>.dkr.ecr.ap-southeast-2.amazonaws.com/node-3tier-web
+    tag: latest
     pullPolicy: Always
   port: 3000
   resources:
@@ -23,8 +23,8 @@ api:
   minReplicas: 2
   maxReplicas: 10
   image:
-    repository: 937370810720.dkr.ecr.ap-southeast-2.amazonaws.com/node-3tier-api
-    tag: fc9f40fcdad75a12620cb7cb1a9bca4de1b6e129
+    repository: <AWS_ACCOUNT_ID>.dkr.ecr.ap-southeast-2.amazonaws.com/node-3tier-api
+    tag: latest
     pullPolicy: Always
   port: 3001
   resources:
@@ -45,7 +45,7 @@ externalSecrets:
   enabled: true
   awsRegion: ap-southeast-2
   secretName: node-3tier-prod-db-credentials
-  serviceAccountRoleArn: "arn:aws:iam::937370810720:role/node-3tier-prod-external-secrets-role"
+  serviceAccountRoleArn: "arn:aws:iam::<AWS_ACCOUNT_ID>:role/node-3tier-prod-external-secrets-role"
   refreshInterval: 1h
 
 ingress:

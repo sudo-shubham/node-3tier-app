@@ -66,7 +66,7 @@ variable "enable_eks_addons" {
 
 variable "git_repo_url" {
   type    = string
-  default = "git@git.toptal.com:screening-ops/Shubham-patel.git"
+  default = "https://github.com/sudo-shubham/node-3tier-app.git"
 }
 
 variable "git_target_revision" {
