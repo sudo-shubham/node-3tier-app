@@ -74,3 +74,43 @@ resource "aws_iam_role_policy_attachment" "fluent_bit" {
   role       = aws_iam_role.fluent_bit[0].name
   policy_arn = "arn:aws:iam::aws:policy/CloudWatchLogsFullAccess"
 }
+
+# ---------------------------------------------------------------------------
+# IAM Role (IRSA) for External Secrets Operator -> AWS Secrets Manager
+# ---------------------------------------------------------------------------
+resource "aws_iam_role" "external_secrets" {
+  count = var.enable_eks_addons ? 1 : 0
+  name  = "${var.project_name}-${var.environment}-external-secrets-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Federated = aws_iam_openid_connect_provider.eks[0].arn }
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Condition = {
+        StringEquals = {
+          "${replace(aws_iam_openid_connect_provider.eks[0].url, "https://", "")}:sub" = "system:serviceaccount:${var.environment}:${var.project_name}-${var.environment}-eso"
+        }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "external_secrets" {
+  count = var.enable_eks_addons ? 1 : 0
+  name  = "${var.project_name}-${var.environment}-external-secrets-policy"
+  role  = aws_iam_role.external_secrets[0].id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "secretsmanager:GetSecretValue",
+        "secretsmanager:DescribeSecret",
+      ]
+      Resource = [aws_secretsmanager_secret.db_credentials.arn]
+    }]
+  })
+}

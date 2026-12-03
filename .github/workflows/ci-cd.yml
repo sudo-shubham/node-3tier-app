@@ -1,4 +1,4 @@
-name: CI/CD Pipeline (GitOps with ArgoCD)
+name: CI/CD Pipeline (Test & Validate)
 
 on:
   push:
@@ -7,9 +7,6 @@ on:
       - "infra/helm/node-3tier/values.yaml"
   pull_request:
     branches: [main, master]
-
-env:
-  AWS_REGION: ap-southeast-2
 
 jobs:
   test-and-validate:
@@ -55,53 +52,7 @@ jobs:
           helm lint infra/helm/node-3tier
           helm template node-3tier infra/helm/node-3tier >/dev/null
 
-  build-and-gitops-sync:
-    name: Build ECR Images & Update ArgoCD Manifest
-    needs: test-and-validate
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      HAS_AWS_CREDS: ${{ secrets.AWS_ACCESS_KEY_ID }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Configure AWS credentials
-        if: env.HAS_AWS_CREDS != ''
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ env.AWS_REGION }}
-
-      - name: Login to Amazon ECR
-        if: env.HAS_AWS_CREDS != ''
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
-
-      - name: Build and push Web & API images
-        if: env.HAS_AWS_CREDS != ''
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: ${{ github.sha }}
+      - name: Verify Docker image builds (no push)
         run: |
-          docker build -t "$ECR_REGISTRY/node-3tier-web:$IMAGE_TAG" ./web
-          docker push "$ECR_REGISTRY/node-3tier-web:$IMAGE_TAG"
-          docker build -t "$ECR_REGISTRY/node-3tier-api:$IMAGE_TAG" ./api
-          docker push "$ECR_REGISTRY/node-3tier-api:$IMAGE_TAG"
-
-      - name: Update Helm values for ArgoCD GitOps sync
-        if: env.HAS_AWS_CREDS != ''
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: ${{ github.sha }}
-        run: |
-          sed -i "s|repository: .*node-3tier-web|repository: $ECR_REGISTRY/node-3tier-web|g" infra/helm/node-3tier/values.yaml
-          sed -i "s|repository: .*node-3tier-api|repository: $ECR_REGISTRY/node-3tier-api|g" infra/helm/node-3tier/values.yaml
-          sed -i "s|tag: .*|tag: $IMAGE_TAG|g" infra/helm/node-3tier/values.yaml
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add infra/helm/node-3tier/values.yaml
-          git diff --cached --quiet || git commit -m "chore(gitops): bump image tag to $IMAGE_TAG"
-          git push
+          docker build -t node-3tier-web:ci ./web
+          docker build -t node-3tier-api:ci ./api

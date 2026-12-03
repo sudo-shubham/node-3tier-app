@@ -47,10 +47,9 @@ variable "db_username" {
 }
 
 variable "db_password" {
-  description = "PostgreSQL master password"
+  description = "PostgreSQL master password (provide via TF_VAR_db_password)"
   type        = string
   sensitive   = true
-  default     = "REPLACE_WITH_DB_PASSWORD"
 }
 
 variable "db_multi_az" {

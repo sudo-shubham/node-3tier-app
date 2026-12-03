@@ -40,7 +40,13 @@ database:
   port: "5432"
   name: "appdb"
   user: "appuser"
-  password: "REPLACE_WITH_DB_PASSWORD"
+
+externalSecrets:
+  enabled: true
+  awsRegion: ap-southeast-2
+  secretName: node-3tier-prod-db-credentials
+  serviceAccountRoleArn: "arn:aws:iam::937370810720:role/node-3tier-prod-external-secrets-role"
+  refreshInterval: 1h
 
 ingress:
   enabled: true

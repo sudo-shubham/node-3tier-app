@@ -76,6 +76,18 @@ spec:
                     enabled: true
                   datasources:
                     enabled: true
+
+          - name: external-secrets
+            namespace: external-secrets
+            repoURL: https://charts.external-secrets.io
+            chart: external-secrets
+            targetRevision: 0.10.7
+            values: |
+              installCRDs: true
+              webhook:
+                create: false
+              certController:
+                create: false
   template:
     metadata:
       name: "{{ .name }}"

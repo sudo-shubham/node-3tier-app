@@ -39,9 +39,9 @@ variable "db_username" {
 }
 
 variable "db_password" {
-  type      = string
-  sensitive = true
-  default   = "REPLACE_WITH_DB_PASSWORD"
+  description = "PostgreSQL master password (provide via TF_VAR_db_password)"
+  type        = string
+  sensitive   = true
 }
 
 variable "db_multi_az" {

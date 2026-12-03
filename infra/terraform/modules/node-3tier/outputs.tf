@@ -38,17 +38,6 @@ output "eks_cluster_ca" {
   value       = aws_eks_cluster.main.certificate_authority[0].data
 }
 
-output "github_actions_access_key_id" {
-  description = "IAM access key ID for GitHub Actions ECR push"
-  value       = aws_iam_access_key.github_actions.id
-}
-
-output "github_actions_secret_access_key" {
-  description = "IAM secret access key for GitHub Actions ECR push"
-  value       = aws_iam_access_key.github_actions.secret
-  sensitive   = true
-}
-
 output "argocd_server_hostname" {
   description = "External hostname/URL for ArgoCD UI when enable_argocd is true"
   value       = var.enable_argocd ? "http://argocd-server.argocd.svc.cluster.local (exposed via ALB Ingress / LoadBalancer)" : "disabled"

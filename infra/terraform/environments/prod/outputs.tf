@@ -17,12 +17,3 @@ output "cloudfront_domain" {
 output "argocd_server_hostname" {
   value = module.node_3tier.argocd_server_hostname
 }
-
-output "github_actions_access_key_id" {
-  value = module.node_3tier.github_actions_access_key_id
-}
-
-output "github_actions_secret_access_key" {
-  value     = module.node_3tier.github_actions_secret_access_key
-  sensitive = true
-}
