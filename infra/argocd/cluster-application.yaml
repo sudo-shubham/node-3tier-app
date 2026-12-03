@@ -30,6 +30,8 @@ spec:
           parameters:
             - name: global.environment
               value: "{{ .environment }}"
+            - name: global.ecrRegistry
+              value: <ECR_REGISTRY>
             - name: database.host
               value: <RDS_ENDPOINT>
             - name: database.name

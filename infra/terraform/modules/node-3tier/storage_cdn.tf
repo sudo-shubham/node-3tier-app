@@ -2,7 +2,7 @@ data "aws_caller_identity" "current" {}
 
 # Container Registries for Web & API tiers
 resource "aws_ecr_repository" "web" {
-  name                 = "${var.project_name}-web"
+  name                 = var.ecr_web_repository_name != "" ? var.ecr_web_repository_name : "${var.project_name}-web"
   image_tag_mutability = "MUTABLE"
   force_delete         = true
 
@@ -12,7 +12,7 @@ resource "aws_ecr_repository" "web" {
 }
 
 resource "aws_ecr_repository" "api" {
-  name                 = "${var.project_name}-api"
+  name                 = var.ecr_api_repository_name != "" ? var.ecr_api_repository_name : "${var.project_name}-api"
   image_tag_mutability = "MUTABLE"
   force_delete         = true
 

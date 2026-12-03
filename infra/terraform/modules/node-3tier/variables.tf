@@ -87,3 +87,15 @@ variable "enable_eks_addons" {
   type        = bool
   default     = true
 }
+
+variable "ecr_web_repository_name" {
+  description = "Optional custom ECR repository name for web tier (defaults to <project_name>-web)"
+  type        = string
+  default     = ""
+}
+
+variable "ecr_api_repository_name" {
+  description = "Optional custom ECR repository name for api tier (defaults to <project_name>-api)"
+  type        = string
+  default     = ""
+}
